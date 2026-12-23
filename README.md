@@ -4,6 +4,11 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Dependencies: 0](https://img.shields.io/badge/runtime%20deps-0-10b981.svg)](#quick-start)
 
+<a href="https://glama.ai/mcp/servers/iix-ai/crashield">
+  <img width="380" height="200" src="https://glama.ai/mcp/servers/iix-ai/crashield/badge" alt="CRAShield MCP server" />
+</a>
+
+
 **Zero-dependency CycloneDX 1.5 SBOM generator, live Google OSV.dev CVE scanner, GitHub Action, and stdio MCP server aligned with Regulation (EU) 2024/2847 (EU Cyber Resilience Act).**
 
 EU CRA Article 14 mandatory **24-hour ENISA vulnerability reporting** took effect **September 11, 2026**, with full SBOM and CE-marking enforcement arriving **December 11, 2027**. CRAShield automates technical readiness checks deterministically with zero LLM hallucinations.
