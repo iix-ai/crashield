@@ -119,7 +119,7 @@ def parse_dependencies(filename: str, content: str) -> Tuple[str, List[Dict[str,
         return "crates.io", comps
 
     if fname == "pyproject.toml" or "[project]" in text:
-        for m in re.finditer(r'"([A-Za-z0-9_.\-]+)\s*([=<>!~^][^"]*)?"', text):
+        for m in re.finditer(r'"([A-Za-z0-9_.\-]+)(?:\[[^\]]+\])?\s*([=<>!~^][^"]*)?"', text):
             nm, spec = m.group(1), (m.group(2) or "")
             if nm.lower() in ("python", "requires-python", "setuptools", "wheel", "hatchling", "poetry-core"):
                 continue
@@ -140,13 +140,18 @@ def parse_dependencies(filename: str, content: str) -> Tuple[str, List[Dict[str,
     return "PyPI", comps
 
 
-def query_osv_vulnerabilities(components: List[Dict[str, Any]], live_osv: bool = True) -> List[Dict[str, Any]]:
-    """Query Google's free official OSV.dev batch API for real CVE/GHSA vulnerabilities."""
-    if not live_osv or not components:
-        return []
+def query_osv_with_status(components: List[Dict[str, Any]], live_osv: bool = True) -> Tuple[List[Dict[str, Any]], str]:
+    """Query Google's official OSV.dev batch API in chunks of 100 across all pinned components.
+
+    Returns (findings, osv_status) where osv_status is 'verified', 'skipped', or 'error'.
+    """
+    if not live_osv:
+        return [], "skipped"
+    if not components:
+        return [], "verified"
     queries = []
     idx_map = []
-    for c in components[:100]:
+    for c in components:
         ver = c.get("version") or ""
         if not ver or ver == "unpinned":
             continue
@@ -156,29 +161,39 @@ def query_osv_vulnerabilities(components: List[Dict[str, Any]], live_osv: bool =
         })
         idx_map.append(c)
     if not queries:
-        return []
-    payload = json.dumps({"queries": queries}).encode("utf-8")
-    req = urllib.request.Request(
-        "https://api.osv.dev/v1/querybatch",
-        data=payload,
-        headers={"Content-Type": "application/json", "User-Agent": "CRAShield-OSV/1.0"},
-        method="POST",
-    )
+        return [], "skipped"
     findings: List[Dict[str, Any]] = []
-    try:
-        with _http_opener().open(req, timeout=12) as r:
-            res = json.loads(r.read().decode("utf-8"))
-        for comp, entry in zip(idx_map, res.get("results") or []):
-            for v in (entry.get("vulns") or [])[:5]:
-                findings.append({
-                    "id": v.get("id", "UNKNOWN"),
-                    "package": comp["name"],
-                    "version": comp["version"],
-                    "ecosystem": comp["ecosystem"],
-                    "modified": str(v.get("modified", ""))[:10],
-                })
-    except Exception:
-        return []
+    had_error = False
+    for start in range(0, len(queries), 100):
+        batch_q = queries[start:start + 100]
+        batch_map = idx_map[start:start + 100]
+        payload = json.dumps({"queries": batch_q}).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.osv.dev/v1/querybatch",
+            data=payload,
+            headers={"Content-Type": "application/json", "User-Agent": "CRAShield-OSV/1.0"},
+            method="POST",
+        )
+        try:
+            with _http_opener().open(req, timeout=12) as r:
+                res = json.loads(r.read().decode("utf-8"))
+            for comp, entry in zip(batch_map, res.get("results") or []):
+                for v in (entry.get("vulns") or [])[:5]:
+                    findings.append({
+                        "id": v.get("id", "UNKNOWN"),
+                        "package": comp["name"],
+                        "version": comp["version"],
+                        "ecosystem": comp["ecosystem"],
+                        "modified": str(v.get("modified", ""))[:10],
+                    })
+        except Exception:
+            had_error = True
+    return findings, ("error" if had_error else "verified")
+
+
+def query_osv_vulnerabilities(components: List[Dict[str, Any]], live_osv: bool = True) -> List[Dict[str, Any]]:
+    """Backward-compatible helper returning OSV vulnerability findings list."""
+    findings, _ = query_osv_with_status(components, live_osv=live_osv)
     return findings
 
 
@@ -307,6 +322,7 @@ def evaluate_cra_readiness(
     repo_signals: Optional[Dict[str, Any]] = None,
     has_enisa_contact: bool = False,
     support_period_years: int = 0,
+    osv_status: str = "verified",
 ) -> Dict[str, Any]:
     """Run 20 deterministic EU Cyber Resilience Act (Regulation (EU) 2024/2847) compliance checks."""
     sig = repo_signals or {}
@@ -329,7 +345,7 @@ def evaluate_cra_readiness(
         ("CRA-SBOM-03", "Art. 13(5)", "Lockfile / Deterministic Dependency Graph Present", has_lockfile, 6, "critical", "Commit package-lock.json / poetry.lock / Cargo.lock / go.sum for reproducible builds."),
         ("CRA-SBOM-04", "Art. 13(5)", "High Dependency Pinning Ratio (>= 80% Exact Versions)", pin_ratio >= 0.80, 6, "warn", f"Only {pinned_deps}/{total_deps} ({int(pin_ratio*100)}%) dependencies are strictly pinned."),
         ("CRA-SBOM-05", "Annex I Part II(1)", "Top-Level Dependencies Inventory Complete", total_deps > 0, 5, "warn", "Provide a dependency manifest so CRA third-party component due diligence is auditable."),
-        ("CRA-VULN-01", "Art. 14(1) LIVE 2026-09-11", "Zero Known Exploitable CVEs in OSV Database", vuln_count == 0, 10, "critical", f"{vuln_count} known vulnerabilities found in OSV.dev — remediate or document VEX justification."),
+        ("CRA-VULN-01", "Art. 14(1) LIVE 2026-09-11", "Zero Known Exploitable CVEs in OSV Database", (osv_status == "verified" and vuln_count == 0), 10, ("critical" if vuln_count > 0 else "warn"), (f"{vuln_count} known vulnerabilities found in OSV.dev — remediate or document VEX justification." if vuln_count > 0 else f"OSV.dev live CVE lookup status is '{osv_status}' — zero-CVE posture could not be verified.")),
         ("CRA-VULN-02", "Annex I Part II(5)", "Coordinated Vulnerability Disclosure Policy (SECURITY.md)", has_security_md, 8, "critical", "Add SECURITY.md with EU CRA CVD intake email, PGP key, and SLA."),
         ("CRA-VULN-03", "Art. 14(2) LIVE 2026-09-11", "ENISA 24h Early Warning & 72h CSIRT Workflow Defined", has_enisa_contact, 7, "critical", "CRA Art. 14 mandatory 24h actively-exploited vulnerability reporting went live Sept 11, 2026."),
         ("CRA-VULN-04", "Annex I Part II(2)", "Automated Dependency Vulnerability Scanning in CI", has_dependabot or has_ci, 5, "warn", "Enable Dependabot/Renovate + CRAShield GitHub Action in CI."),
@@ -411,6 +427,7 @@ def evaluate_cra_readiness(
         "dependencies_count": total_deps,
         "pinned_count": pinned_deps,
         "vulnerabilities_count": vuln_count,
+        "osv_status": osv_status,
         "vulnerabilities": vulns[:30],
         "checks": checks,
         "sbom": sbom,
