@@ -53,8 +53,8 @@ def handle_request(msg: Dict[str, Any]) -> Dict[str, Any]:
             fname = args.get("filename") or (sig.get("manifest_name") if sig else "package.json")
             content = args.get("manifest_content") or (sig.get("manifest_content") if sig else "")
             eco, comps = core.parse_dependencies(fname, content)
-            vulns = core.query_osv_vulnerabilities(comps, live_osv=bool(args.get("live_osv", True)))
-            rep = core.evaluate_cra_readiness(args.get("github_repo") or fname, eco, comps, vulns, repo_signals=sig)
+            vulns, osv_status = core.query_osv_with_status(comps, live_osv=bool(args.get("live_osv", True)))
+            rep = core.evaluate_cra_readiness(args.get("github_repo") or fname, eco, comps, vulns, repo_signals=sig, osv_status=osv_status)
             return {"jsonrpc": "2.0", "id": mid, "result": {"content": [{"type": "text", "text": json.dumps(rep, indent=2)}]}}
         if name == "generate_cyclonedx_sbom":
             eco, comps = core.parse_dependencies(args["filename"], args["manifest_content"])
