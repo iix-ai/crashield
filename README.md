@@ -14,6 +14,8 @@
 EU CRA Article 14 mandatory **24-hour ENISA vulnerability reporting** took effect **September 11, 2026**, with full SBOM and CE-marking enforcement arriving **December 11, 2027**. CRAShield automates technical readiness checks deterministically with zero LLM hallucinations.
 
 - **Live Web Scanner & SBOM Generator**: https://cra.ii-x.com
+- **VS Code Marketplace (Official)**: [IIXLab.crashield-eu-cra](https://marketplace.visualstudio.com/items?itemName=IIXLab.crashield-eu-cra)
+- **Open VSX (Cursor / Windsurf / VSCodium)**: [iix-ai.crashield-eu-cra](https://open-vsx.org/extension/iix-ai/crashield-eu-cra)
 - **Interactive OpenAPI Docs**: https://cra.ii-x.com/docs
 
 ## 1. GitHub Action (CI/CD Compliance Gate)
