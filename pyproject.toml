@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crashield"
+version = "1.0.0"
+description = "Zero-dependency EU Cyber Resilience Act (Regulation 2024/2847) CycloneDX 1.5 SBOM generator, OSV CVE scanner & MCP server"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+crashield-mcp = "mcp_server:main"
+
+[tool.setuptools]
+py-modules = ["crashield_core", "mcp_server"]

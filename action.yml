@@ -1,0 +1,61 @@
+name: 'CRAShield — EU Cyber Resilience Act SBOM & Compliance Gate'
+description: 'Deterministically generate CycloneDX 1.5 SBOMs, check OSV.dev CVEs, and audit 20 EU CRA (Regulation 2024/2847) checks in CI/CD.'
+author: 'IIX Lab'
+branding:
+  icon: 'shield'
+  color: 'green'
+inputs:
+  manifest:
+    description: 'Path to package.json, package-lock.json, requirements.txt, pyproject.toml, go.mod, or Cargo.toml'
+    required: true
+    default: 'package.json'
+  min-score:
+    description: 'Minimum EU CRA readiness score (0-100) to pass CI'
+    required: false
+    default: '60'
+  sbom-out:
+    description: 'Output path for generated CycloneDX 1.5 SBOM JSON'
+    required: false
+    default: 'sbom.cdx.json'
+outputs:
+  score:
+    description: 'EU CRA readiness score (0-100)'
+    value: ${{ steps.cra.outputs.score }}
+  grade:
+    description: 'EU CRA readiness grade (A-F)'
+    value: ${{ steps.cra.outputs.grade }}
+  vulns:
+    description: 'Known OSV.dev CVE count'
+    value: ${{ steps.cra.outputs.vulns }}
+runs:
+  using: 'composite'
+  steps:
+    - id: cra
+      shell: bash
+      run: |
+        python3 - "${{ inputs.manifest }}" "${{ inputs.min-score }}" "${{ inputs.sbom-out }}" <<'PY'
+        import json, os, sys
+        from pathlib import Path
+        sys.path.insert(0, os.environ.get("GITHUB_ACTION_PATH", "."))
+        import crashield_core as core
+
+        manifest_path = Path(sys.argv[1])
+        min_score = int(sys.argv[2])
+        sbom_out = Path(sys.argv[3])
+        if not manifest_path.exists():
+            print(f"::error::Manifest file not found: {manifest_path}")
+            sys.exit(1)
+        eco, comps = core.parse_dependencies(manifest_path.name, manifest_path.read_text(encoding="utf-8"))
+        vulns = core.query_osv_vulnerabilities(comps, live_osv=True)
+        rep = core.evaluate_cra_readiness(os.environ.get("GITHUB_REPOSITORY", manifest_path.name), eco, comps, vulns)
+        sbom_out.write_text(json.dumps(rep["sbom"], indent=2), encoding="utf-8")
+        print(f"CRAShield EU CRA Score: {rep['score']}/100 (Grade {rep['grade']}) | Deps: {rep['dependencies_count']} | OSV CVEs: {rep['vulnerabilities_count']}")
+        print(f"CycloneDX 1.5 SBOM written to {sbom_out}")
+        gh_out = os.environ.get("GITHUB_OUTPUT")
+        if gh_out:
+            with open(gh_out, "a", encoding="utf-8") as fh:
+                fh.write(f"score={rep['score']}\ngrade={rep['grade']}\nvulns={rep['vulnerabilities_count']}\n")
+        if rep["score"] < min_score:
+            print(f"::error::EU CRA readiness score {rep['score']} is below required minimum {min_score}")
+            sys.exit(1)
+        PY
