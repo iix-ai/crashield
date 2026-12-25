@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.iix-ai/crashield",
+  "title": "CRAShield \u2014 EU CRA SBOM & OSV CVE Scanner",
+  "description": "Deterministic EU Cyber Resilience Act (Reg 2024/2847) CycloneDX 1.5 SBOM & OSV CVE scanner.",
+  "repository": {
+    "url": "https://github.com/iix-ai/crashield",
+    "source": "github"
+  },
+  "version": "1.0.2",
+  "websiteUrl": "https://cra.ii-x.com",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://cra.ii-x.com/mcp"
+    }
+  ]
+}
