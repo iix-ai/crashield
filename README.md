@@ -1,5 +1,7 @@
 # CRAShield — EU Cyber Resilience Act (CRA) SBOM & Compliance Engine
 
+[![GitHub Marketplace](https://img.shields.io/badge/GitHub%20Marketplace-CRAShield%20EU%20CRA-2ea44f?logo=github)](https://github.com/marketplace/actions/crashield-eu-cyber-resilience-act-sbom-compliance-gate)
+
 [![EU CRA Readiness](https://cra.ii-x.com/api/v1/badge.svg?score=100&grade=A)](https://cra.ii-x.com)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Dependencies: 0](https://img.shields.io/badge/runtime%20deps-0-10b981.svg)](#quick-start)
