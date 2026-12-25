@@ -1,5 +1,5 @@
 name: 'CRAShield — EU Cyber Resilience Act SBOM & Compliance Gate'
-description: 'Deterministically generate CycloneDX 1.5 SBOMs, check OSV.dev CVEs, and audit 20 EU CRA (Regulation 2024/2847) checks in CI/CD.'
+description: 'Generate CycloneDX 1.5 SBOMs, scan live OSV.dev CVEs, and audit 20 EU CRA (Reg 2024/2847) checks in CI/CD.'
 author: 'IIX Lab'
 branding:
   icon: 'shield'
